@@ -5,33 +5,19 @@ on: [pull_request]
 permissions:
   contents: read
 
+env:
+  MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS: node,pnpm
+
 jobs:
   preview:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: setup deno
-        uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
 
-      - name: Get Version
-        id: vars
-        # this will pull the last tag off the current branch
-        run: echo ::set-output name=version::$(git describe --abbrev=0 --tags | sed 's/^v//')-pr+$(git rev-parse HEAD)
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20.x
-          registry-url: https://registry.npmjs.com
-
-      - name: Build NPM
-        run: deno task build:npm ${{steps.vars.outputs.version}}
-
-      - name: Publish Preview Versions
-        run: npx pkg-pr-new publish './build/npm'
+      - run: pnpm install --frozen-lockfile
+      - name: Set preview version
+        run: npm pkg set "version=$(node -p 'require("./package.json").version')-pr+${GITHUB_SHA}"
+      - run: pnpm build
+      - run: pnpm dlx pkg-pr-new publish --pnpm .

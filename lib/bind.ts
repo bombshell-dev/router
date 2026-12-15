@@ -1,421 +1,412 @@
-import { Just, type Maybe } from "./maybe.ts";
-import type { AnyParam, Param } from "./param.ts";
-import type { CLIRead, Symbol } from "./read.ts";
-import type { Rest } from "./rest.ts";
-import type { Result } from "./result.ts";
-import type { Word } from "./tokenize.ts";
-import type { TokenInput, Tokenizer, TokenRange } from "./tokenizer.ts";
-import type { AnyPhase, Issue, OutputOf, Path } from "./types.ts";
+import { Just, type Maybe } from './maybe.ts';
+import type { AnyParam, Param } from './param.ts';
+import type { CLIRead, Symbol } from './read.ts';
+import type { Rest } from './rest.ts';
+import type { Result } from './result.ts';
+import type { Word } from './tokenize.ts';
+import type { TokenInput, Tokenizer, TokenRange } from './tokenizer.ts';
+import type { AnyPhase, Issue, OutputOf, Path } from './types.ts';
 
 export interface Binding<T> {
-  readonly rest: Rest;
-  readonly result: Result<T>;
+	readonly rest: Rest;
+	readonly result: Result<T>;
 }
 
 export interface PhaseBinding {
-  readonly rest: Rest;
-  readonly model: Record<string, unknown>;
-  readonly issues: Issue[];
-  readonly valid: boolean;
+	readonly rest: Rest;
+	readonly model: Record<string, unknown>;
+	readonly issues: Issue[];
+	readonly valid: boolean;
 }
 
 export interface PhaseSegment {
-  readonly range: TokenRange;
-  readonly path: Path;
+	readonly range: TokenRange;
+	readonly path: Path;
 }
 
-export function fromCLI<P extends Param<string, unknown, "one">>(options: {
-  readonly param: P;
-  readonly view: TokenInput<Symbol>;
-  readonly rest: Rest;
-}): Maybe<Binding<OutputOf<P["schema"]>>> {
-  let { param, view, rest } = options;
-  return fromRead(param, param.cli.read(view), rest);
+export function fromCLI<P extends Param<string, unknown, 'one'>>(options: {
+	readonly param: P;
+	readonly view: TokenInput<Symbol>;
+	readonly rest: Rest;
+}): Maybe<Binding<OutputOf<P['schema']>>> {
+	const { param, view, rest } = options;
+	return fromRead(param, param.cli.read(view), rest);
 }
 
 export function fromValues<P extends AnyParam>(options: {
-  readonly param: P;
-  readonly route: Path;
-  readonly rest: Rest;
-}): Maybe<Binding<OutputOf<P["schema"]>>> {
-  let { param, route, rest } = options;
-  let claim = rest.values.claim({
-    route,
-    address: [param.name],
-  });
+	readonly param: P;
+	readonly route: Path;
+	readonly rest: Rest;
+}): Maybe<Binding<OutputOf<P['schema']>>> {
+	const { param, route, rest } = options;
+	const claim = rest.values.claim({
+		route,
+		address: [param.name],
+	});
 
-  if (!claim.result.exists) {
-    return { exists: false };
-  }
+	if (!claim.result.exists) {
+		return { exists: false };
+	}
 
-  return {
-    exists: true,
-    value: {
-      rest: {
-        ...rest,
-        values: claim.rest,
-      },
-      result: validate(param, claim.result.value.value, [param.name]),
-    },
-  };
+	return {
+		exists: true,
+		value: {
+			rest: {
+				...rest,
+				values: claim.rest,
+			},
+			result: validate(param, claim.result.value.value, [param.name]),
+		},
+	};
 }
 
 export function fromEnv<P extends AnyParam>(options: {
-  readonly param: P;
-  readonly route: Path;
-  readonly rest: Rest;
-}): Maybe<Binding<OutputOf<P["schema"]>>> {
-  let { param, route, rest } = options;
-  let claim = rest.envs.claim({
-    route,
-    address: [param.name],
-    key: param.env,
-  });
+	readonly param: P;
+	readonly route: Path;
+	readonly rest: Rest;
+}): Maybe<Binding<OutputOf<P['schema']>>> {
+	const { param, route, rest } = options;
+	const claim = rest.envs.claim({
+		route,
+		address: [param.name],
+		key: param.env,
+	});
 
-  if (!claim.result.exists) {
-    return { exists: false };
-  }
+	if (!claim.result.exists) {
+		return { exists: false };
+	}
 
-  let value = claim.result.value.value;
+	const value = claim.result.value.value;
 
-  let candidates = param.cardinality === "one"
-    ? param.decode(value)
-    : param.decode([value]);
+	const candidates = param.cardinality === 'one' ? param.decode(value) : param.decode([value]);
 
-  return {
-    exists: true,
-    value: {
-      rest: {
-        ...rest,
-        envs: claim.rest,
-      },
-      result: decode(param, value, candidates, [param.name]),
-    },
-  };
+	return {
+		exists: true,
+		value: {
+			rest: {
+				...rest,
+				envs: claim.rest,
+			},
+			result: decode(param, value, candidates, [param.name]),
+		},
+	};
 }
 
 export function bindPhase(options: {
-  readonly phase: AnyPhase;
-  readonly segment: PhaseSegment;
-  readonly rest: Rest;
+	readonly phase: AnyPhase;
+	readonly segment: PhaseSegment;
+	readonly rest: Rest;
 }): PhaseBinding {
-  let { phase, segment } = options;
-  let rest = options.rest;
-  let params = Object.values(phase.model.params) as AnyParam[];
-  let pending = new Map(params.map((param) => [param.name, param]));
-  let results = new Map<string, Result<unknown>>();
+	const { phase, segment } = options;
+	let rest = options.rest;
+	const params = Object.values(phase.model.params) as AnyParam[];
+	const pending = new Map(params.map((param) => [param.name, param]));
+	const results = new Map<string, Result<unknown>>();
 
-  function settle(
-    param: AnyParam,
-    binding: Binding<unknown>,
-  ): void {
-    rest = binding.rest;
-    results.set(param.name, binding.result);
-    pending.delete(param.name);
-  }
+	function settle(param: AnyParam, binding: Binding<unknown>): void {
+		rest = binding.rest;
+		results.set(param.name, binding.result);
+		pending.delete(param.name);
+	}
 
-  function accept(
-    param: AnyParam,
-    attempt: Maybe<Binding<unknown>>,
-  ): void {
-    if (!attempt.exists) {
-      return;
-    }
+	function accept(param: AnyParam, attempt: Maybe<Binding<unknown>>): void {
+		if (!attempt.exists) {
+			return;
+		}
 
-    settle(param, attempt.value);
-  }
+		settle(param, attempt.value);
+	}
 
-  let captures = new Map<string, Capture>();
+	const captures = new Map<string, Capture>();
 
-  // Every pending reader proposes a claim against the same immutable view.
-  // Commit the proposal beginning earliest in argv, then recompute the view.
-  // This lets `--port 9000` outrank a positional claim on `9000` without
-  // attaching binding-policy metadata to either reader.
-  while (true) {
-    let horizon = first(rest.tokens, segment.range);
-    let offer: {
-      param: AnyParam;
-      read: CLIRead;
-      index: number;
-    } | undefined;
+	// Every pending reader proposes a claim against the same immutable view.
+	// Commit the proposal beginning earliest in argv, then recompute the view.
+	// This lets `--port 9000` outrank a positional claim on `9000` without
+	// attaching binding-policy metadata to either reader.
+	while (true) {
+		const horizon = first(rest.tokens, segment.range);
+		let offer:
+			| {
+					param: AnyParam;
+					read: CLIRead;
+					index: number;
+			  }
+			| undefined;
 
-    for (let param of pending.values()) {
-      let view = rest.tokens.view({
-        range: segment.range,
-        through: horizon?.index,
-      });
-      let read = param.cli.read(view);
+		for (const param of pending.values()) {
+			const view = rest.tokens.view({
+				range: segment.range,
+				through: horizon?.index,
+			});
+			const read = param.cli.read(view);
 
-      if (read.result.ok && !read.result.value.exists) {
-        continue;
-      }
+			if (read.result.ok && !read.result.value.exists) {
+				continue;
+			}
 
-      let index = earliest(read.claim.tokens);
-      if (!offer || index < offer.index) {
-        offer = { param, read, index };
-      }
-    }
+			const index = earliest(read.claim.tokens);
+			if (!offer || index < offer.index) {
+				offer = { param, read, index };
+			}
+		}
 
-    if (!offer) {
-      break;
-    }
+		if (!offer) {
+			break;
+		}
 
-    if (offer.param.cardinality === "many") {
-      rest = {
-        ...rest,
-        tokens: offer.read.claim.rest,
-      };
+		if (offer.param.cardinality === 'many') {
+			rest = {
+				...rest,
+				tokens: offer.read.claim.rest,
+			};
 
-      let current = captures.get(offer.param.name) ?? {
-        param: offer.param,
-        values: [],
-        issues: [],
-        failed: false,
-      };
+			const current = captures.get(offer.param.name) ?? {
+				param: offer.param,
+				values: [],
+				issues: [],
+				failed: false,
+			};
 
-      current.issues.push(...offer.read.result.issues ?? []);
+			current.issues.push(...(offer.read.result.issues ?? []));
 
-      if (offer.read.result.ok && offer.read.result.value.exists) {
-        current.values.push(offer.read.result.value.value);
-      } else {
-        current.failed = true;
-      }
-      captures.set(offer.param.name, current);
+			if (offer.read.result.ok && offer.read.result.value.exists) {
+				current.values.push(offer.read.result.value.value);
+			} else {
+				current.failed = true;
+			}
+			captures.set(offer.param.name, current);
 
-      continue;
-    }
+			continue;
+		}
 
-    accept(offer.param, fromRead(offer.param, offer.read, rest));
-  }
+		accept(offer.param, fromRead(offer.param, offer.read, rest));
+	}
 
-  // deal wil all multiple
-  for (let capture of captures.values()) {
-    if (capture.failed) {
-      settle(capture.param, {
-        rest,
-        result: { ok: false, issues: capture.issues },
-      });
-    } else {
-      let values = capture.values;
+	// deal wil all multiple
+	for (const capture of captures.values()) {
+		if (capture.failed) {
+			settle(capture.param, {
+				rest,
+				result: { ok: false, issues: capture.issues },
+			});
+		} else {
+			const values = capture.values;
 
-      let candidates: Maybe<unknown[]>[] = values.every(
-          (value): value is string => typeof value === "string",
-        )
-        ? capture.param.decode(values)
-        : [Just(values)];
+			const candidates: Maybe<unknown[]>[] = values.every(
+				(value): value is string => typeof value === 'string',
+			)
+				? capture.param.decode(values)
+				: [Just(values)];
 
-      let result = merge(
-        decode(capture.param, values, candidates, [capture.param.name]),
-        capture.issues,
-      );
-      settle(capture.param, { result, rest });
-    }
-  }
+			const result = merge(
+				decode(capture.param, values, candidates, [capture.param.name]),
+				capture.issues,
+			);
+			settle(capture.param, { result, rest });
+		}
+	}
 
-  // Address sources have stable visibility once the route is known. They are
-  // tried only after CLI has reached its fixed point so a provisional CLI miss
-  // cannot let a lower-priority source settle the parameter too early.
-  for (let source of [fromEnv, fromValues]) {
-    for (let param of pending.values()) {
-      accept(
-        param,
-        source({
-          param,
-          route: segment.path,
-          rest,
-        }),
-      );
-    }
-  }
+	// Address sources have stable visibility once the route is known. They are
+	// tried only after CLI has reached its fixed point so a provisional CLI miss
+	// cannot let a lower-priority source settle the parameter too early.
+	for (const source of [fromEnv, fromValues]) {
+		for (const param of pending.values()) {
+			accept(
+				param,
+				source({
+					param,
+					route: segment.path,
+					rest,
+				}),
+			);
+		}
+	}
 
-  // Only total absence reaches the schema as undefined. This is where required,
-  // optional, and defaulting parameters diverge.
-  for (let param of pending.values()) {
-    results.set(param.name, validate(param, undefined, [param.name]));
-  }
+	// Only total absence reaches the schema as undefined. This is where required,
+	// optional, and defaulting parameters diverge.
+	for (const param of pending.values()) {
+		results.set(param.name, validate(param, undefined, [param.name]));
+	}
 
-  let bindings: Record<string, unknown> = {};
-  let issues: Issue[] = [];
-  let valid = true;
+	const bindings: Record<string, unknown> = {};
+	const issues: Issue[] = [];
+	let valid = true;
 
-  // Collect in declaration order, independent of the source or sweep that
-  // settled each parameter.
-  for (let param of params) {
-    let result = results.get(param.name)!;
-    issues.push(...result.issues ?? []);
-    if (result.ok) {
-      bindings[param.name] = result.value;
-    } else {
-      valid = false;
-    }
-  }
+	// Collect in declaration order, independent of the source or sweep that
+	// settled each parameter.
+	for (const param of params) {
+		const result = results.get(param.name)!;
+		issues.push(...(result.issues ?? []));
+		if (result.ok) {
+			bindings[param.name] = result.value;
+		} else {
+			valid = false;
+		}
+	}
 
-  let model = {};
-  for (let step of phase.model.steps) {
-    let result = step(model, bindings);
-    if (!result.ok) {
-      valid = false;
-      issues.push(...result.issues);
-      break;
-    } else {
-      model = result.value;
-    }
-  }
+	let model = {};
+	for (const step of phase.model.steps) {
+		const result = step(model, bindings);
+		if (!result.ok) {
+			valid = false;
+			issues.push(...result.issues);
+			break;
+		} else {
+			model = result.value;
+		}
+	}
 
-  return { rest, model, issues, valid };
+	return { rest, model, issues, valid };
 }
 
-function fromRead<P extends Param<string, unknown, "one">>(
-  param: P,
-  read: CLIRead,
-  rest: Rest,
-): Maybe<Binding<OutputOf<P["schema"]>>> {
-  let path = [param.name];
+// oxlint-disable-next-line bombshell-dev/max-params -- Keep the existing internal call signature.
+function fromRead<P extends Param<string, unknown, 'one'>>(
+	param: P,
+	read: CLIRead,
+	rest: Rest,
+): Maybe<Binding<OutputOf<P['schema']>>> {
+	const path = [param.name];
 
-  if (!read.result.ok) {
-    return {
-      exists: true,
-      value: {
-        rest: {
-          ...rest,
-          tokens: read.claim.rest,
-        },
-        result: read.result,
-      },
-    };
-  }
+	if (!read.result.ok) {
+		return {
+			exists: true,
+			value: {
+				rest: {
+					...rest,
+					tokens: read.claim.rest,
+				},
+				result: read.result,
+			},
+		};
+	}
 
-  if (!read.result.value.exists) {
-    return { exists: false };
-  }
+	if (!read.result.value.exists) {
+		return { exists: false };
+	}
 
-  let value = read.result.value.value;
+	const value = read.result.value.value;
 
-  let candidates = typeof value === "string"
-    ? param.decode(value)
-    : [Just(value)];
-  let result = merge(
-    decode(param, value, candidates, path),
-    read.result.issues,
-  );
+	const candidates = typeof value === 'string' ? param.decode(value) : [Just(value)];
+	const result = merge(decode(param, value, candidates, path), read.result.issues);
 
-  return {
-    exists: true,
-    value: {
-      rest: {
-        ...rest,
-        tokens: read.claim.rest,
-      },
-      result,
-    },
-  };
+	return {
+		exists: true,
+		value: {
+			rest: {
+				...rest,
+				tokens: read.claim.rest,
+			},
+			result,
+		},
+	};
 }
 
+// oxlint-disable-next-line bombshell-dev/max-params -- Keep the existing internal call signature.
 function decode<P extends AnyParam>(
-  param: P,
-  value: unknown,
-  candidates: Maybe<unknown>[],
-  path: string[],
-): Result<OutputOf<P["schema"]>> {
-  if (candidates.length === 0) {
-    return {
-      ok: false,
-      issues: [{
-        message: `unable to decode ${JSON.stringify(value)}`,
-        path,
-      }],
-    };
-  }
+	param: P,
+	value: unknown,
+	candidates: Maybe<unknown>[],
+	path: string[],
+): Result<OutputOf<P['schema']>> {
+	if (candidates.length === 0) {
+		return {
+			ok: false,
+			issues: [
+				{
+					message: `unable to decode ${JSON.stringify(value)}`,
+					path,
+				},
+			],
+		};
+	}
 
-  let issues: readonly Issue[] | undefined;
+	let issues: readonly Issue[] | undefined;
 
-  let values = candidates.flatMap((candidate) =>
-    candidate.exists ? [candidate.value] : []
-  );
+	const values = candidates.flatMap((candidate) => (candidate.exists ? [candidate.value] : []));
 
-  for (let candidate of values) {
-    let result = validate(param, candidate, path);
-    if (result.ok) {
-      return result;
-    }
-    issues = issues ?? result.issues;
-  }
+	for (const candidate of values) {
+		const result = validate(param, candidate, path);
+		if (result.ok) {
+			return result;
+		}
+		issues = issues ?? result.issues;
+	}
 
-  return {
-    ok: false,
-    issues: issues ?? [],
-  };
+	return {
+		ok: false,
+		issues: issues ?? [],
+	};
 }
 
+// oxlint-disable-next-line bombshell-dev/max-params -- Keep the existing internal call signature.
 function validate<P extends AnyParam>(
-  param: P,
-  value: unknown,
-  path: string[],
-): Result<OutputOf<P["schema"]>> {
-  let validated = param.schema["~standard"].validate(value);
-  if (validated instanceof Promise) {
-    return {
-      ok: false,
-      issues: [{
-        message: `async schemas are not allowed`,
-        path,
-      }],
-    };
-  }
+	param: P,
+	value: unknown,
+	path: string[],
+): Result<OutputOf<P['schema']>> {
+	const validated = param.schema['~standard'].validate(value);
+	if (validated instanceof Promise) {
+		return {
+			ok: false,
+			issues: [
+				{
+					message: `async schemas are not allowed`,
+					path,
+				},
+			],
+		};
+	}
 
-  if (validated.issues) {
-    return {
-      ok: false,
-      issues: validated.issues.map((issue) => ({
-        ...issue,
-        message: issue.message,
-        path,
-      })),
-    };
-  }
+	if (validated.issues) {
+		return {
+			ok: false,
+			issues: validated.issues.map((issue) => ({
+				...issue,
+				message: issue.message,
+				path,
+			})),
+		};
+	}
 
-  return {
-    ok: true,
-    issues: [],
-    value: validated.value,
-  };
+	return {
+		ok: true,
+		issues: [],
+		value: validated.value,
+	};
 }
 
-function merge<T>(
-  result: Result<T>,
-  issues: readonly Issue[] | undefined,
-): Result<T> {
-  if (!issues || issues.length === 0) {
-    return result;
-  }
+function merge<T>(result: Result<T>, issues: readonly Issue[] | undefined): Result<T> {
+	if (!issues || issues.length === 0) {
+		return result;
+	}
 
-  return {
-    ...result,
-    issues: [...issues, ...(result.issues ?? [])],
-  };
+	return {
+		...result,
+		issues: [...issues, ...(result.issues ?? [])],
+	};
 }
 
 function first(tokens: Tokenizer<Symbol>, range: TokenRange): Word | undefined {
-  for (let token of tokens.view({ range })) {
-    if (token.type === "word") {
-      return token;
-    }
-  }
+	for (const token of tokens.view({ range })) {
+		if (token.type === 'word') {
+			return token;
+		}
+	}
 }
 
 function earliest(tokens: readonly Symbol[]): number {
-  let first = Infinity;
+	let first = Infinity;
 
-  for (let token of tokens) {
-    first = Math.min(first, token.index);
-  }
+	for (const token of tokens) {
+		first = Math.min(first, token.index);
+	}
 
-  return first;
+	return first;
 }
 
 interface Capture {
-  param: Param<string, unknown, "many">;
-  values: (string | boolean)[];
-  issues: Issue[];
-  failed: boolean;
+	param: Param<string, unknown, 'many'>;
+	values: (string | boolean)[];
+	issues: Issue[];
+	failed: boolean;
 }

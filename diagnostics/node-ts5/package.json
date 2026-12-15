@@ -6,7 +6,7 @@
     "check": "tsc --noEmit --project tsconfig.json",
     "generate": "node generate.ts",
     "diagnostics": "node diagnose.ts",
-    "diagnostics:all": "npm run generate && npm run diagnostics"
+    "diagnostics:all": "pnpm run generate && pnpm run diagnostics"
   },
   "devDependencies": {
     "@standard-schema/spec": "1.1.0",

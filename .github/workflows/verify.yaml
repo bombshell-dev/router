@@ -9,51 +9,47 @@ on:
 permissions:
   contents: read
 
+env:
+  MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS: node,pnpm
+
 jobs:
   test:
     runs-on: ubuntu-latest
 
     steps:
       - name: checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: setup deno
-        uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
+      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
 
+      - run: pnpm install --frozen-lockfile
       - name: format
-        run: deno fmt --check
-
+        run: pnpm format:check
       - name: lint
-        run: deno lint
-
-      - name: check
-        run: deno check mod.ts
-
+        run: pnpm lint
       - name: test
-        run: deno task test
+        run: pnpm test
+      - name: build
+        run: pnpm build
 
   diagnostics:
     runs-on: ubuntu-latest
 
     steps:
       - name: checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: setup node
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24.x
+      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+      - run: pnpm install --frozen-lockfile
 
       - name: install node diagnostics
-        run: npm install
+        run: pnpm install --frozen-lockfile
         working-directory: diagnostics/node-ts5
 
       - name: check node diagnostics
-        run: npm run check
+        run: pnpm run check
         working-directory: diagnostics/node-ts5
 
       - name: run node diagnostics
-        run: npm run diagnostics:all
+        run: pnpm run diagnostics:all
         working-directory: diagnostics/node-ts5
