@@ -2,16 +2,20 @@
   "name": "@bomb.sh/router",
   "version": "0.8.1",
   "description": "Configuration for programs",
-  "type": "module",
+  "bugs": {
+    "url": "https://github.com/bombshell-dev/router/issues"
+  },
   "license": "MIT",
   "author": "Bombshell Authors (https://github.com/bombshell-dev)",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/bombshell-dev/router.git"
   },
-  "bugs": {
-    "url": "https://github.com/bombshell-dev/router/issues"
-  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/mod.d.mts",
@@ -19,13 +23,6 @@
     },
     "./package.json": "./package.json"
   },
-  "files": [
-    "dist"
-  ],
-  "engines": {
-    "node": ">=20"
-  },
-  "sideEffects": false,
   "publishConfig": {
     "access": "public"
   },
@@ -59,5 +56,8 @@
       "version": "24.22.3",
       "onFail": "warn"
     }
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
