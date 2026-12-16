@@ -23,7 +23,7 @@ Strongly prefer one-word variable and function names (e.g. `dir` not `tmpDir`,
 
 ### Testing
 
-- Framework: `@std/testing/bdd` (`describe`/`it`) with `@std/expect`
+- Framework: Vitest (`describe`, `it`, and `expect`)
 - Tests live in `test/` and mirror the source layout.
 - Runtime parser tests assert only observable parse outcomes, such as
   increments, intents, models, routes, and issues. Do not inspect definition
@@ -36,18 +36,12 @@ Strongly prefer one-word variable and function names (e.g. `dir` not `tmpDir`,
 
 ### Runtime and tooling
 
-- **Runtime**: Deno
+- **Development runtime**: Node.js 24 and pnpm
 - **Registry**: npm (`@bomb.sh/router`)
-- **Linting**: `deno lint` (excludes `prefer-const`)
-- **Testing**: `deno task test`
-- **Build**: `deno task build:npm` (dnt)
-
-### Dependencies
-
-When adding dependencies to the import map in `deno.json`, strongly prefer
-`npm:` specifiers over `jsr:` specifiers whenever a package is available on npm.
-Some packages (e.g. `@std/*`, `@deno/*`) are only available on JSR, and that is
-fine.
+- **Formatting**: `pnpm format` or `pnpm format:check`
+- **Linting**: `pnpm lint`
+- **Testing**: `pnpm test`
+- **Build**: `pnpm build`
 
 ### Git
 

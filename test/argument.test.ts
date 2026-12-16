@@ -1,397 +1,350 @@
-import { describe, it } from "@std/testing/bdd";
-import { expect } from "@std/expect";
-import { type } from "arktype";
+import { describe, expect, it } from 'vitest';
+import { type } from 'arktype';
 import {
-  argument,
-  command,
-  extend,
-  type ModelOf,
-  name,
-  option,
-  parse,
-  schema,
-  toggle,
-} from "@bomb.sh/router";
-import { dynamic } from "../lib/dynamic.ts";
+	argument,
+	command,
+	dynamic,
+	extend,
+	type ModelOf,
+	name,
+	option,
+	parse,
+	schema,
+	toggle,
+} from '../mod.ts';
 
-describe("argument()", () => {
-  describe("types", () => {
-    it("adds its exact schema output to the route model", () => {
-      let app = command(
-        name("copy"),
-        argument(name("source"), schema(type("string"))),
-        argument(name("destination"), schema(type("string"))),
-      );
+describe('argument()', () => {
+	describe('types', () => {
+		it('adds its exact schema output to the route model', () => {
+			const app = command(
+				name('copy'),
+				argument(name('source'), schema(type('string'))),
+				argument(name('destination'), schema(type('string'))),
+			);
 
-      expectType<
-        Equal<
-          ModelOf<typeof app>,
-          { source: string; destination: string }
-        >
-      >(true);
-    });
-  });
+			expectType<Equal<ModelOf<typeof app>, { source: string; destination: string }>>(true);
+		});
+	});
 
-  describe("CLI binding", () => {
-    it("binds a positional word", () => {
-      let app = command(
-        name("copy"),
-        argument(name("source"), schema(type("string"))),
-      );
-      let result = parse(app, { argv: ["input.txt"] });
+	describe('CLI binding', () => {
+		it('binds a positional word', () => {
+			const app = command(name('copy'), argument(name('source'), schema(type('string'))));
+			const result = parse(app, { argv: ['input.txt'] });
 
-      expect(result).toMatchObject({
-        ok: true,
-        method: "execute",
-        route: "/",
-        model: { source: "input.txt" },
-      });
-    });
+			expect(result).toMatchObject({
+				ok: true,
+				method: 'execute',
+				route: '/',
+				model: { source: 'input.txt' },
+			});
+		});
 
-    it("binds several arguments in declaration order", () => {
-      let app = command(
-        name("copy"),
-        argument(name("source"), schema(type("string"))),
-        argument(name("destination"), schema(type("string"))),
-      );
-      let result = parse(app, {
-        argv: ["input.txt", "output.txt"],
-      });
+		it('binds several arguments in declaration order', () => {
+			const app = command(
+				name('copy'),
+				argument(name('source'), schema(type('string'))),
+				argument(name('destination'), schema(type('string'))),
+			);
+			const result = parse(app, {
+				argv: ['input.txt', 'output.txt'],
+			});
 
-      expect(result).toMatchObject({
-        ok: true,
-        method: "execute",
-        route: "/",
-        model: {
-          source: "input.txt",
-          destination: "output.txt",
-        },
-      });
-    });
+			expect(result).toMatchObject({
+				ok: true,
+				method: 'execute',
+				route: '/',
+				model: {
+					source: 'input.txt',
+					destination: 'output.txt',
+				},
+			});
+		});
 
-    it("binds a positional word before a later option", () => {
-      let app = command(
-        name("app"),
-        argument(name("input"), schema(type("string"))),
-        option(name("port"), schema(type("number"))),
-      );
-      let result = parse(app, {
-        argv: ["input.txt", "--port", "9000"],
-      });
+		it('binds a positional word before a later option', () => {
+			const app = command(
+				name('app'),
+				argument(name('input'), schema(type('string'))),
+				option(name('port'), schema(type('number'))),
+			);
+			const result = parse(app, {
+				argv: ['input.txt', '--port', '9000'],
+			});
 
-      expect(result).toMatchObject({
-        ok: true,
-        method: "execute",
-        model: { input: "input.txt", port: 9000 },
-      });
-    });
+			expect(result).toMatchObject({
+				ok: true,
+				method: 'execute',
+				model: { input: 'input.txt', port: 9000 },
+			});
+		});
 
-    it("does not let a positional reader steal an option value", () => {
-      let app = command(
-        name("app"),
-        argument(name("input"), schema(type("string"))),
-        option(name("port"), schema(type("number"))),
-      );
-      let result = parse(app, {
-        argv: ["--port", "9000", "input.txt"],
-      });
+		it('does not let a positional reader steal an option value', () => {
+			const app = command(
+				name('app'),
+				argument(name('input'), schema(type('string'))),
+				option(name('port'), schema(type('number'))),
+			);
+			const result = parse(app, {
+				argv: ['--port', '9000', 'input.txt'],
+			});
 
-      expect(result).toMatchObject({
-        ok: true,
-        method: "execute",
-        model: { input: "input.txt", port: 9000 },
-      });
-    });
+			expect(result).toMatchObject({
+				ok: true,
+				method: 'execute',
+				model: { input: 'input.txt', port: 9000 },
+			});
+		});
 
-    it("keeps an invalid option value attached to its option", () => {
-      let app = command(
-        name("app"),
-        argument(name("input"), schema(type("string"))),
-        option(name("port"), schema(type("number"))),
-      );
-      let result = parse(app, {
-        argv: ["--port", "nope", "input.txt"],
-      });
+		it('keeps an invalid option value attached to its option', () => {
+			const app = command(
+				name('app'),
+				argument(name('input'), schema(type('string'))),
+				option(name('port'), schema(type('number'))),
+			);
+			const result = parse(app, {
+				argv: ['--port', 'nope', 'input.txt'],
+			});
 
-      assertUnprocessable(result);
-      expect(result.issues).toHaveLength(1);
-      expect(result.issues[0]).toMatchObject({ path: ["port"] });
-    });
+			assertUnprocessable(result);
+			expect(result.issues).toHaveLength(1);
+			expect(result.issues[0]).toMatchObject({ path: ['port'] });
+		});
 
-    it("preserves positional order around an option", () => {
-      let app = command(
-        name("copy"),
-        argument(name("source"), schema(type("string"))),
-        option(name("port"), schema(type("number"))),
-        argument(name("destination"), schema(type("string"))),
-      );
-      let result = parse(app, {
-        argv: ["input.txt", "--port", "9000", "output.txt"],
-      });
+		it('preserves positional order around an option', () => {
+			const app = command(
+				name('copy'),
+				argument(name('source'), schema(type('string'))),
+				option(name('port'), schema(type('number'))),
+				argument(name('destination'), schema(type('string'))),
+			);
+			const result = parse(app, {
+				argv: ['input.txt', '--port', '9000', 'output.txt'],
+			});
 
-      expect(result).toMatchObject({
-        ok: true,
-        method: "execute",
-        model: {
-          source: "input.txt",
-          port: 9000,
-          destination: "output.txt",
-        },
-      });
-    });
+			expect(result).toMatchObject({
+				ok: true,
+				method: 'execute',
+				model: {
+					source: 'input.txt',
+					port: 9000,
+					destination: 'output.txt',
+				},
+			});
+		});
 
-    it("binds a positional word following a switch", () => {
-      let app = command(
-        name("app"),
-        argument(name("input"), schema(type("string"))),
-        toggle(name("verbose")),
-      );
-      let result = parse(app, {
-        argv: ["--verbose", "input.txt"],
-      });
+		it('binds a positional word following a switch', () => {
+			const app = command(
+				name('app'),
+				argument(name('input'), schema(type('string'))),
+				toggle(name('verbose')),
+			);
+			const result = parse(app, {
+				argv: ['--verbose', 'input.txt'],
+			});
 
-      expect(result).toMatchObject({
-        ok: true,
-        method: "execute",
-        model: { input: "input.txt", verbose: true },
-      });
-    });
-  });
+			expect(result).toMatchObject({
+				ok: true,
+				method: 'execute',
+				model: { input: 'input.txt', verbose: true },
+			});
+		});
+	});
 
-  describe("routing", () => {
-    it("binds words on each side of a selector to their route segments", () => {
-      let auth0 = command(
-        name("auth0"),
-        argument(name("manifest"), schema(type("string"))),
-      );
-      let app = command(
-        name("app"),
-        argument(name("workspace"), schema(type("string"))),
-        auth0,
-      );
-      let result = parse(app, {
-        argv: ["local", "auth0", "service.json"],
-      });
+	describe('routing', () => {
+		it('binds words on each side of a selector to their route segments', () => {
+			const auth0 = command(name('auth0'), argument(name('manifest'), schema(type('string'))));
+			const app = command(name('app'), argument(name('workspace'), schema(type('string'))), auth0);
+			const result = parse(app, {
+				argv: ['local', 'auth0', 'service.json'],
+			});
 
-      expect(result).toMatchObject({
-        ok: true,
-        method: "execute",
-        route: "/auth0",
-        model: { manifest: "service.json" },
-        models: {
-          "/": { workspace: "local" },
-          "/auth0": { manifest: "service.json" },
-        },
-      });
-    });
+			expect(result).toMatchObject({
+				ok: true,
+				method: 'execute',
+				route: '/auth0',
+				model: { manifest: 'service.json' },
+				models: {
+					'/': { workspace: 'local' },
+					'/auth0': { manifest: 'service.json' },
+				},
+			});
+		});
 
-    it("gives a visible child selector priority over an argument", () => {
-      let auth0 = command(name("auth0"));
-      let app = command(
-        name("app"),
-        argument(name("workspace"), schema(type("string | undefined"))),
-        auth0,
-      );
-      let result = parse(app, { argv: ["auth0"] });
+		it('gives a visible child selector priority over an argument', () => {
+			const auth0 = command(name('auth0'));
+			const app = command(
+				name('app'),
+				argument(name('workspace'), schema(type('string | undefined'))),
+				auth0,
+			);
+			const result = parse(app, { argv: ['auth0'] });
 
-      expect(result).toMatchObject({
-        ok: true,
-        method: "execute",
-        route: "/auth0",
-        models: {
-          "/": { workspace: undefined },
-          "/auth0": {},
-        },
-      });
-    });
-  });
+			expect(result).toMatchObject({
+				ok: true,
+				method: 'execute',
+				route: '/auth0',
+				models: {
+					'/': { workspace: undefined },
+					'/auth0': {},
+				},
+			});
+		});
+	});
 
-  describe("sources", () => {
-    it("prefers a positional CLI value over environment and values", () => {
-      let app = command(
-        name("app"),
-        argument(name("input"), schema(type("string"))),
-      );
-      let result = parse(app, {
-        argv: ["cli.txt"],
-        envs: [{ name: "process", value: { INPUT: "env.txt" } }],
-        values: [{ name: "config", value: { input: "value.txt" } }],
-      });
+	describe('sources', () => {
+		it('prefers a positional CLI value over environment and values', () => {
+			const app = command(name('app'), argument(name('input'), schema(type('string'))));
+			const result = parse(app, {
+				argv: ['cli.txt'],
+				envs: [{ name: 'process', value: { INPUT: 'env.txt' } }],
+				values: [{ name: 'config', value: { input: 'value.txt' } }],
+			});
 
-      expect(result).toMatchObject({
-        ok: true,
-        method: "execute",
-        model: { input: "cli.txt" },
-      });
-    });
+			expect(result).toMatchObject({
+				ok: true,
+				method: 'execute',
+				model: { input: 'cli.txt' },
+			});
+		});
 
-    it("uses environment when the positional value is absent", () => {
-      let app = command(
-        name("app"),
-        argument(name("input"), schema(type("string"))),
-      );
-      let result = parse(app, {
-        argv: [],
-        envs: [{ name: "process", value: { INPUT: "env.txt" } }],
-        values: [{ name: "config", value: { input: "value.txt" } }],
-      });
+		it('uses environment when the positional value is absent', () => {
+			const app = command(name('app'), argument(name('input'), schema(type('string'))));
+			const result = parse(app, {
+				argv: [],
+				envs: [{ name: 'process', value: { INPUT: 'env.txt' } }],
+				values: [{ name: 'config', value: { input: 'value.txt' } }],
+			});
 
-      expect(result).toMatchObject({
-        ok: true,
-        method: "execute",
-        model: { input: "env.txt" },
-      });
-    });
+			expect(result).toMatchObject({
+				ok: true,
+				method: 'execute',
+				model: { input: 'env.txt' },
+			});
+		});
 
-    it("uses a JavaScript value when CLI and environment are absent", () => {
-      let app = command(
-        name("app"),
-        argument(name("input"), schema(type("string"))),
-      );
-      let result = parse(app, {
-        argv: [],
-        values: [{ name: "config", value: { input: "value.txt" } }],
-      });
+		it('uses a JavaScript value when CLI and environment are absent', () => {
+			const app = command(name('app'), argument(name('input'), schema(type('string'))));
+			const result = parse(app, {
+				argv: [],
+				values: [{ name: 'config', value: { input: 'value.txt' } }],
+			});
 
-      expect(result).toMatchObject({
-        ok: true,
-        method: "execute",
-        model: { input: "value.txt" },
-      });
-    });
-  });
+			expect(result).toMatchObject({
+				ok: true,
+				method: 'execute',
+				model: { input: 'value.txt' },
+			});
+		});
+	});
 
-  describe("validation", () => {
-    it("reports a missing required argument at its parameter address", () => {
-      let app = command(
-        name("app"),
-        argument(name("input"), schema(type("string"))),
-      );
-      let result = parse(app, { argv: [] });
+	describe('validation', () => {
+		it('reports a missing required argument at its parameter address', () => {
+			const app = command(name('app'), argument(name('input'), schema(type('string'))));
+			const result = parse(app, { argv: [] });
 
-      expect(result).toMatchObject({
-        ok: false,
-        code: "unprocessable-content",
-        route: "/",
-        issues: [{ path: ["input"] }],
-      });
-    });
+			expect(result).toMatchObject({
+				ok: false,
+				code: 'unprocessable-content',
+				route: '/',
+				issues: [{ path: ['input'] }],
+			});
+		});
 
-    it("reports a word left after all arguments are bound", () => {
-      let app = command(
-        name("app"),
-        argument(name("input"), schema(type("string"))),
-      );
-      let result = parse(app, {
-        argv: ["input.txt", "extra.txt"],
-      });
+		it('reports a word left after all arguments are bound', () => {
+			const app = command(name('app'), argument(name('input'), schema(type('string'))));
+			const result = parse(app, {
+				argv: ['input.txt', 'extra.txt'],
+			});
 
-      expect(result).toMatchObject({
-        ok: false,
-        code: "unprocessable-content",
-        route: "/",
-        issues: [{ message: 'unexpected "extra.txt"' }],
-      });
-    });
+			expect(result).toMatchObject({
+				ok: false,
+				code: 'unprocessable-content',
+				route: '/',
+				issues: [{ message: 'unexpected "extra.txt"' }],
+			});
+		});
 
-    it("does not reserve an argument for an unknown flag", () => {
-      let app = command(
-        name("app"),
-        argument(name("input"), schema(type("string"))),
-      );
-      let result = parse(app, {
-        argv: ["--floop", "input.txt"],
-      });
+		it('does not reserve an argument for an unknown flag', () => {
+			const app = command(name('app'), argument(name('input'), schema(type('string'))));
+			const result = parse(app, {
+				argv: ['--floop', 'input.txt'],
+			});
 
-      assertUnprocessable(result);
-      expect(result.issues).toEqual([{ message: 'unexpected "--floop"' }]);
-    });
-  });
+			assertUnprocessable(result);
+			expect(result.issues).toEqual([{ message: 'unexpected "--floop"' }]);
+		});
+	});
 
-  describe("phases", () => {
-    it("lets a later phase bind an unclaimed argument on the same route", () => {
-      let app = command(
-        name("app"),
-        option(name("config"), schema(type("string"))),
-        dynamic(type("unknown"), () =>
-          extend(
-            argument(name("input"), schema(type("string"))),
-          )),
-      );
-      let increment = parse(app, {
-        argv: ["--config", "app.json", "input.txt"],
-      });
+	describe('phases', () => {
+		it('lets a later phase bind an unclaimed argument on the same route', () => {
+			const app = command(
+				name('app'),
+				option(name('config'), schema(type('string'))),
+				dynamic(type('unknown'), () => extend(argument(name('input'), schema(type('string'))))),
+			);
+			const increment = parse(app, {
+				argv: ['--config', 'app.json', 'input.txt'],
+			});
 
-      expect(increment).toMatchObject({
-        ok: true,
-        route: "/",
-        model: { config: "app.json" },
-      });
-      assertIncrement(increment);
+			expect(increment).toMatchObject({
+				ok: true,
+				route: '/',
+				model: { config: 'app.json' },
+			});
+			assertIncrement(increment);
 
-      let result = increment.resume(undefined);
-      expect(result).toMatchObject({
-        ok: true,
-        method: "execute",
-        route: "/",
-        model: { config: "app.json", input: "input.txt" },
-      });
-    });
+			const result = increment.resume(undefined);
+			expect(result).toMatchObject({
+				ok: true,
+				method: 'execute',
+				route: '/',
+				model: { config: 'app.json', input: 'input.txt' },
+			});
+		});
 
-    it("does not reinterpret an argument claimed before a route is introduced", () => {
-      let app = command(
-        name("app"),
-        argument(name("target"), schema(type("string"))),
-        dynamic(type("unknown"), () =>
-          extend(
-            command(name("auth0")),
-          )),
-      );
-      let increment = parse(app, { argv: ["auth0"] });
+		it('does not reinterpret an argument claimed before a route is introduced', () => {
+			const app = command(
+				name('app'),
+				argument(name('target'), schema(type('string'))),
+				dynamic(type('unknown'), () => extend(command(name('auth0')))),
+			);
+			const increment = parse(app, { argv: ['auth0'] });
 
-      expect(increment).toMatchObject({
-        ok: true,
-        route: "/",
-        model: { target: "auth0" },
-      });
-      assertIncrement(increment);
+			expect(increment).toMatchObject({
+				ok: true,
+				route: '/',
+				model: { target: 'auth0' },
+			});
+			assertIncrement(increment);
 
-      let result = increment.resume(undefined);
-      expect(result).toMatchObject({
-        ok: true,
-        method: "execute",
-        route: "/",
-        model: { target: "auth0" },
-      });
-    });
-  });
+			const result = increment.resume(undefined);
+			expect(result).toMatchObject({
+				ok: true,
+				method: 'execute',
+				route: '/',
+				model: { target: 'auth0' },
+			});
+		});
+	});
 });
 
-type Equal<L, R> = (<T>() => T extends L ? 1 : 2) extends
-  (<T>() => T extends R ? 1 : 2) ? true
-  : false;
+type Equal<L, R> =
+	(<T>() => T extends L ? 1 : 2) extends <T>() => T extends R ? 1 : 2 ? true : false;
 
 function expectType<T extends true>(_value: T): void {}
 
-function assertIncrement(
-  result: unknown,
-): asserts result is {
-  resume(value: undefined): unknown;
+function assertIncrement(result: unknown): asserts result is {
+	resume(value: undefined): unknown;
 } {
-  expect(result).toMatchObject({ ok: true });
-  expect(
-    typeof (result as { readonly resume?: unknown }).resume,
-  ).toBe("function");
+	expect(result).toMatchObject({ ok: true });
+	expect(typeof (result as { readonly resume?: unknown }).resume).toBe('function');
 }
 
-function assertUnprocessable(
-  result: unknown,
-): asserts result is {
-  readonly issues: readonly unknown[];
+function assertUnprocessable(result: unknown): asserts result is {
+	readonly issues: readonly unknown[];
 } {
-  expect(result).toMatchObject({
-    ok: false,
-    code: "unprocessable-content",
-    route: "/",
-  });
+	expect(result).toMatchObject({
+		ok: false,
+		code: 'unprocessable-content',
+		route: '/',
+	});
 }
