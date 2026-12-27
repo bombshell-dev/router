@@ -1,6 +1,12 @@
 import { brand, type ModelElement, type ModelTransform } from './pipeline.ts';
 import type { AnyRoute, Schema } from './types.ts';
 
+export interface SchemaTransform<Input extends object, Output extends object>
+	extends ModelTransform {
+	readonly input: Input;
+	readonly output: Output;
+}
+
 export function transform<Input extends object, Output extends object>(
 	schema: Schema<Input, Output>,
 ): ModelElement<SchemaTransform<Input, Output>> {
@@ -37,7 +43,3 @@ export function transform<Input extends object, Output extends object>(
 	});
 }
 
-interface SchemaTransform<Input extends object, Output extends object> extends ModelTransform {
-	readonly input: Input;
-	readonly output: Output;
-}
