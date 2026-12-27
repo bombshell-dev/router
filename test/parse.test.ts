@@ -1,6 +1,7 @@
 import { inspect as format } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { type } from 'arktype';
+import * as z from 'zod';
 import { command } from '../lib/command.ts';
 import { name } from '../lib/definition.ts';
 import { option } from '../lib/option.ts';
@@ -326,6 +327,25 @@ describe('parse()', () => {
 
 			expectUnprocessable(result);
 			expect(result.issues).toHaveLength(2);
+		});
+
+		it('uses the final declaration when a parameter name is repeated in one phase', () => {
+			const duplicate = command(
+				name('simulacrum'),
+				option(name('port'), schema(z.number().default(3000))),
+				option(name('port'), schema(z.number().default(8080))),
+			);
+
+			expect(parse(duplicate, { argv: ['--port', '9000'] })).toMatchObject({
+				ok: true,
+				method: 'execute',
+				model: { port: 9000 },
+			});
+			expect(parse(duplicate, { argv: [] })).toMatchObject({
+				ok: true,
+				method: 'execute',
+				model: { port: 8080 },
+			});
 		});
 	});
 

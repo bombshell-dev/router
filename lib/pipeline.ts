@@ -254,7 +254,9 @@ type Apply<S, D extends Delta> = Delta extends D
 						: D extends Dynamic<infer Requirement, infer E>
 							? S extends AnyRoute
 								? DynamicAfter<Seed<S>, E> extends infer After extends AnyRoute
-									? Route<After['name'], MethodsOf<After>, ConjoinPhases<S, After, Requirement>>
+									? [Extract<ModelKeys<S['phases']>, ModelKeys<After['phases']>>] extends [never]
+										? Route<After['name'], MethodsOf<After>, ConjoinPhases<S, After, Requirement>>
+										: never
 									: never
 								: never
 							: D extends Custom<infer F>
@@ -382,7 +384,9 @@ type WithModel<R extends AnyRoute, F extends ModelTransform> =
 		? [Model] extends [never]
 			? never
 			: Model extends object
-				? Route<R['name'], MethodsOf<R>, ReplaceLastModel<R['phases'], MaterializeModel<Model>>>
+				? [Extract<keyof Model, EarlierKeys<R['phases']>>] extends [never]
+					? Route<R['name'], MethodsOf<R>, ReplaceLastModel<R['phases'], MaterializeModel<Model>>>
+					: never
 				: never
 		: never;
 
@@ -391,7 +395,9 @@ type WithStatic<
 	Fields extends object,
 	Routes extends readonly AnyRoute[],
 	Methods extends Method,
-> = Route<R['name'], MethodsOf<R> | Methods, AddStaticToLast<R['phases'], Fields, Routes>>;
+> = [Extract<keyof Fields, EarlierKeys<R['phases']>>] extends [never]
+	? Route<R['name'], MethodsOf<R> | Methods, AddStaticToLast<R['phases'], Fields, Routes>>
+	: never;
 
 type AddStaticToLast<
 	P extends AnyPhases,
@@ -441,6 +447,20 @@ type ApplyModel<Model extends object, F extends ModelTransform> = Model extends 
 type MaterializeModel<Model extends object> = SimplifyModel<Model>;
 
 type SimplifyModel<Model> = { [K in keyof Model]: Model[K] };
+
+type EarlierKeys<P extends AnyPhases> = P extends readonly [
+	...infer Before extends AnyPhase[],
+	AnyPhase,
+]
+	? ModelKeys<Before>
+	: never;
+
+type ModelKeys<P extends readonly AnyPhase[]> = P extends readonly [
+	infer Head extends AnyPhase,
+	...infer Tail extends AnyPhase[],
+]
+	? keyof PhaseModel<Head> | ModelKeys<Tail>
+	: never;
 
 type Last<P extends AnyPhases> = P extends readonly [...AnyPhase[], infer Tail extends AnyPhase]
 	? Tail

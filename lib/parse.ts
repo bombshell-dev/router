@@ -86,6 +86,12 @@ function advance(state: ParserState): Outcome<AnyIntent | AnyIncrement> {
 			},
 		};
 
+		const earlier = declared(segment);
+		const duplicateParams = conflicts(Object.keys(phase.model.params), earlier);
+		if (duplicateParams.length > 0) {
+			return unprocessableContent(segment, duplicateParams);
+		}
+
 		// Controls are free of ordinary configuration validation. A dynamic phase
 		// is the exception: its model is needed by the caller before the remaining
 		// route graph (and therefore the final control target) can be known.
@@ -123,6 +129,11 @@ function advance(state: ParserState): Outcome<AnyIntent | AnyIncrement> {
 			},
 			rest: state.rest,
 		});
+
+		const duplicateModel = conflicts(Object.keys(binding.model), earlier);
+		if (duplicateModel.length > 0) {
+			return unprocessableContent(segment, [...duplicateModel, ...binding.issues]);
+		}
 
 		segment = {
 			...segment,
@@ -421,6 +432,31 @@ function unprocessableContent(segment: Segment, issues: readonly Issue[]): Unpro
 		path: segment.path,
 		issues: [...issues],
 	};
+}
+
+function declared(segment: Segment): Set<string> {
+	const names = new Set<string>();
+
+	for (const phase of segment.history) {
+		for (const name of Object.keys(phase.model.params)) {
+			names.add(name);
+		}
+	}
+
+	for (const name of Object.keys(segment.model)) {
+		names.add(name);
+	}
+
+	return names;
+}
+
+function conflicts(names: readonly string[], earlier: ReadonlySet<string>): Issue[] {
+	return names
+		.filter((name) => earlier.has(name))
+		.map((name) => ({
+			message: 'already declared in an earlier phase',
+			path: [name],
+		}));
 }
 
 function unexpected(state: ParserState, segment: Segment): Issue[] {

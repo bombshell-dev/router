@@ -383,6 +383,29 @@ describe('dynamic()', () => {
 		>(true);
 	});
 
+	it('rejects a parameter redeclared by a dynamic extension', () => {
+		check(() => {
+			command(
+				name('simulacrum'),
+				// @ts-expect-error an earlier phase already declares port.
+				option(name('port'), schema(type('number'))),
+				dynamic(type('unknown'), () => option(name('port'), schema(type('number')))),
+			);
+		});
+	});
+
+	it('rejects a parameter redeclared after a dynamic phase', () => {
+		check(() => {
+			command(
+				name('simulacrum'),
+				// @ts-expect-error an earlier phase already declares port.
+				option(name('port'), schema(type('number'))),
+				dynamic(type('unknown'), () => extend()),
+				option(name('port'), schema(type('number'))),
+			);
+		});
+	});
+
 	it('derives path models and final intents from the phase tuple', () => {
 		const app = route(
 			name('simulacrum'),
@@ -653,6 +676,59 @@ describe('dynamic()', () => {
 					ok: false,
 					code: 'unprocessable-content',
 					issues: [{ message: 'unexpected "--a"' }, { message: 'unexpected "three"' }],
+				});
+			});
+
+			it('rejects a parameter redeclared by a dynamic extension', () => {
+				const app = command(
+					name('simulacrum'),
+					// @ts-expect-error the redeclaration is invalid by design.
+					option(name('port'), schema(z.number().default(3000))),
+					dynamic(z.array(z.string()), () =>
+						option(name('port'), schema(z.number().default(8080))),
+					),
+				) as unknown as Route<
+					'simulacrum',
+					'help' | 'execute',
+					readonly [Next<{ port: number }, [], unknown>, Done<{}, []>]
+				>;
+				const first = parse(app, { argv: ['--port', '9000'] });
+
+				assertIncrement(first, { port: 9000 });
+				const result = first.resume([]);
+
+				expect(result).toMatchObject({
+					ok: false,
+					code: 'unprocessable-content',
+					route: '/',
+					path: [],
+					issues: [{ message: 'already declared in an earlier phase', path: ['port'] }],
+				});
+			});
+
+			it('rejects a parameter redeclared after a dynamic phase', () => {
+				const app = command(
+					name('simulacrum'),
+					// @ts-expect-error the redeclaration is invalid by design.
+					option(name('port'), schema(z.number().default(3000))),
+					dynamic(z.array(z.string()), () => extend()),
+					option(name('port'), schema(z.number().default(8080))),
+				) as unknown as Route<
+					'simulacrum',
+					'help' | 'execute',
+					readonly [Next<{ port: number }, [], unknown>, Done<{}, []>]
+				>;
+				const first = parse(app, { argv: ['--port', '9000'] });
+
+				assertIncrement(first, { port: 9000 });
+				const result = first.resume([]);
+
+				expect(result).toMatchObject({
+					ok: false,
+					code: 'unprocessable-content',
+					route: '/',
+					path: [],
+					issues: [{ message: 'already declared in an earlier phase', path: ['port'] }],
 				});
 			});
 		});
