@@ -21,7 +21,16 @@ export type { Param, ParamModel } from './lib/param.ts';
 export { parse } from './lib/parse.ts';
 
 export { mark } from './lib/pipeline.ts';
-export type { Extension, ModelElement, Transform, TransformElement } from './lib/pipeline.ts';
+export type {
+	DynamicElement,
+	Extension,
+	IdentityElement,
+	MethodElement,
+	ModelElement,
+	RoutesElement,
+	Transform,
+	TransformElement,
+} from './lib/pipeline.ts';
 
 export { printErrors, printHelp, printVersion } from './lib/print.ts';
 
@@ -36,6 +45,7 @@ export type { RouteZero } from './lib/route.ts';
 export { toggle } from './lib/toggle.ts';
 
 export { transform } from './lib/transform.ts';
+export type { SchemaTransform } from './lib/transform.ts';
 
 export { withValues } from './lib/values.ts';
 export type { ValueSource } from './lib/values.ts';
@@ -47,6 +57,7 @@ export type {
 	AnyIntent,
 	AnyRoute,
 	Definition,
+	Done,
 	Execute,
 	Help,
 	Input,
@@ -58,6 +69,7 @@ export type {
 	MethodsOf,
 	ModelOf,
 	ModelsByRoute,
+	Next,
 	Outcome,
 	Path,
 	PathOf,
