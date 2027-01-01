@@ -308,7 +308,8 @@ function decode<P extends AnyParam>(
 	candidates: Maybe<unknown>[],
 	path: string[],
 ): Result<OutputOf<P['schema']>> {
-	if (candidates.length === 0) {
+	const values = candidates.flatMap((candidate) => (candidate.exists ? [candidate.value] : []));
+	if (values.length === 0) {
 		return {
 			ok: false,
 			issues: [
@@ -321,8 +322,6 @@ function decode<P extends AnyParam>(
 	}
 
 	let issues: readonly Issue[] | undefined;
-
-	const values = candidates.flatMap((candidate) => (candidate.exists ? [candidate.value] : []));
 
 	for (const candidate of values) {
 		const result = validate(param, candidate, path);

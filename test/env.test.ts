@@ -8,6 +8,7 @@ import { extend } from '../lib/extend.ts';
 import { option } from '../lib/option.ts';
 import { schema } from '../lib/param.ts';
 import { parse } from '../lib/parse.ts';
+import { printErrors } from '../lib/print.ts';
 import { route } from '../lib/route.ts';
 import { toggle } from '../lib/toggle.ts';
 import type { ModelOf, Schema } from '../lib/types.ts';
@@ -198,6 +199,48 @@ describe('environment binding', () => {
 				method: 'execute',
 				model: { verbose: true },
 			});
+		});
+
+		it.each(['1', 'yes', 'TRUE', ''])('reports an undecodable toggle value %j', (value) => {
+			const app = command(name('simulacrum'), toggle(name('dryRun')));
+			const result = parse(app, {
+				argv: [],
+				envs: [{ name: 'process', value: { DRY_RUN: value } }],
+				values: [{ name: 'settings', value: { dryRun: true } }],
+			});
+
+			expect(result).toMatchObject({
+				ok: false,
+				code: 'unprocessable-content',
+				issues: [{ path: ['dryRun'], message: `unable to decode ${JSON.stringify(value)}` }],
+			});
+			if (result.ok) {
+				// oxlint-disable-next-line bombshell-dev/no-generic-error -- This assertion reports an unexpected test result.
+				throw new Error('expected unprocessable content');
+			}
+
+			expect(printErrors(result)).toBe(`dryRun: unable to decode ${JSON.stringify(value)}`);
+		});
+
+		it('preserves a decoded false toggle value', () => {
+			const app = command(name('simulacrum'), toggle(name('dryRun')));
+			const result = parse(app, {
+				argv: [],
+				envs: [{ name: 'process', value: { DRY_RUN: 'false' } }],
+				values: [{ name: 'settings', value: { dryRun: true } }],
+			});
+
+			expect(result).toMatchObject({ ok: true, model: { dryRun: false }, issues: [] });
+		});
+
+		it('keeps CLI toggles ahead of undecodable environment values', () => {
+			const app = command(name('simulacrum'), toggle(name('dryRun')));
+			const result = parse(app, {
+				argv: ['--dry-run'],
+				envs: [{ name: 'process', value: { DRY_RUN: 'yes' } }],
+			});
+
+			expect(result).toMatchObject({ ok: true, model: { dryRun: true }, issues: [] });
 		});
 	});
 
